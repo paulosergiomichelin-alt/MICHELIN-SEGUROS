@@ -106,9 +106,12 @@ Isso exige criar **apenas um registro DNS novo (tipo A)** — os registros do Ou
 ### Etapa 4 — Backups automáticos (antes de qualquer dado real!)
 
 1. Script `backup.sh`: `pg_dump` compactado diário às **03:00**, mantém **14 dias**.
-2. Cópia externa diária (fora do VPS) — Google Drive ou OneDrive via `rclone`.
+2. Cópia externa diária (fora do VPS) — **OneDrive** via `rclone` (remote `nuvem`). A autorização
+   é feita no PC do Paulo com `rclone authorize "onedrive"` e o token é colado no servidor.
 3. Snapshot semanal do VPS pelo painel Hostinger.
-4. **Teste de restauração:** restaurar um backup num banco temporário e conferir contagens.
+4. **Teste de restauração:** `testar-restauracao.sh` restaura num banco temporário e compara contagens.
+5. **Aviso de queda:** monitor grátis (UptimeRobot ou similar) em `https://<novo>/api/health`,
+   alertando por e-mail/WhatsApp se o sistema cair.
 
 **Concluída quando:** existe backup local + externo, e uma restauração de teste deu certo.
 
@@ -128,7 +131,14 @@ Isso exige criar **apenas um registro DNS novo (tipo A)** — os registros do Ou
 3. Caddy com SSL automático; regras equivalentes ao `vercel.json` (headers de segurança,
    cache de `/assets`, fallback SPA para `index.html`, proxy de `/api` e `/socket.io`).
 
-Antes do DNS, testar pelo IP / subdomínio temporário.
+4. **Durante os testes: `DISABLE_EMAIL_SYNC=true`** no `.env` do VPS. Sem isso, o servidor de
+   testes sincronizaria as caixas reais e aplicaria as regras de e-mail (mover mensagens) em
+   paralelo com o Railway. Removido na virada (Etapa 8).
+5. **Fuso horário: UTC** no banco e no backend, igual ao Neon (`TimeZone=GMT`) e ao Railway.
+   As datas são `timestamptz` lidas como texto; mudar o fuso mudaria o formato que o frontend recebe.
+
+Como é um subdomínio novo (ninguém usa ainda), o DNS pode ser apontado já nesta fase sem risco —
+isso permite emitir o SSL e testar com o endereço definitivo.
 
 **Concluída quando:** `https://<novo>/api/health` → `"postgres":"online"`.
 **Rollback:** sistema antigo continua sendo o oficial; nada a desfazer.
@@ -145,6 +155,8 @@ Antes do DNS, testar pelo IP / subdomínio temporário.
 | Google Cloud Console → OAuth (Gmail/Agenda) → URIs de redirecionamento | URIs com o novo domínio |
 | Azure / Entra ID → App (Outlook/Agenda) → Redirect URIs | URIs com o novo domínio |
 | DNS do domínio | **Somente** registro **A**: `sistema` → IP do VPS |
+| Google Cloud → Tela de consentimento OAuth → Domínios autorizados | domínio raiz (se o app estiver "Em produção"; pode exigir verificação no Search Console) |
+| Google Cloud → Credenciais → chave de API do Firebase (Browser key) | se tiver restrição por site (HTTP referrer), incluir o novo domínio — senão o login falha |
 
 ⚠️ **Não alterar** registros MX, TXT (SPF), CNAME `autodiscover`, `selector1/selector2` (DKIM) —
 são do Outlook.
@@ -164,6 +176,9 @@ Testar no **novo** endereço, marcando cada item:
 - [ ] Leads, campanhas, relatórios
 - [ ] Consulta CNPJ, seguradoras, NFS-e
 - [ ] E-mail e agenda: conectar conta Gmail/Microsoft
+- [ ] Enviar e-mail por conta SMTP/IMAP (porta 587 de saída liberada no VPS)
+- [ ] Abrir documento antigo (proxy `/api/documents/fetch` → Firebase Storage)
+- [ ] Userscript "Cotar no Agger": instalar a versão atualizada com o novo domínio no `@match`
 - [ ] Atualização em tempo real (socket.io) entre duas abas
 - [ ] Celular (layout e rolagem)
 - [ ] Reinício do VPS → sistema volta sozinho
@@ -181,15 +196,20 @@ Fazer em horário sem uso (noite ou fim de semana). Duração estimada: **~30 mi
 1. Avisar usuários: "sistema em manutenção por 30 min".
 2. Parar o backend no Railway (congela gravações no Neon).
 3. `pg_dump` final do Neon → restaurar no VPS → **conferir contagens tabela por tabela**.
-4. Subir o backend no VPS e checar `/api/health`.
+4. Remover `DISABLE_EMAIL_SYNC` do `.env`, subir o backend no VPS e checar `/api/health`.
 5. Na Vercel, trocar o projeto por um **redirecionamento** de `michelin-seguros.vercel.app`
    ➜ novo endereço (para links/favoritos antigos continuarem funcionando).
 6. Teste rápido: login, abrir cliente, abrir documento.
 7. Liberar usuários.
 
-**Rollback (até 7 dias após a virada):**
-1. `pg_dump` do VPS → restaurar no Neon (preserva o que foi gravado no novo sistema).
-2. Religar o Railway e desfazer o redirecionamento da Vercel.
+8. Juntar a branch `migracao-hostinger` na `main` e passar o VPS a usar a `main`.
+9. Atualizar `public/politica-de-privacidade`, `public/exclusao-de-dados`, `sitemap.xml` e
+   `robots.txt` (hoje citam `michelin-seguros.vercel.app`) e, se esses links estiverem
+   cadastrados na tela de consentimento do Google/Microsoft, trocá-los lá também.
+
+**Rollback (até 14 dias após a virada):** `reverter-para-neon.sh` — para o backend do VPS,
+faz backup do Neon, copia os dados do VPS para o Neon e confere tabela por tabela.
+Depois: religar o Railway e desfazer o redirecionamento da Vercel.
 
 ---
 
@@ -216,6 +236,9 @@ Fazer em horário sem uso (noite ou fim de semana). Duração estimada: **~30 mi
 | Disco/servidor perdido | Backup diário externo + snapshot semanal + restauração testada |
 | Driver Neon incompatível | ✅ Driver `pg` já implementado e testado |
 | Sistema não volta após reboot | `restart: unless-stopped` no Docker; testado na Etapa 7 |
+| Datas deslocadas 3h | Banco e backend em UTC, igual ao Neon/Railway |
+| Servidor de teste mexer nas caixas de e-mail reais | `DISABLE_EMAIL_SYNC=true` até a virada |
+| Sistema cair sem ninguém perceber | Monitor externo de `/api/health` com alerta |
 
 ## 5. Pontos de atenção encontrados no código
 
@@ -229,6 +252,11 @@ Fazer em horário sem uso (noite ou fim de semana). Duração estimada: **~30 mi
   migração copia apenas o schema `public`.
 - `EMAIL_ENCRYPTION_KEY` precisa ser **exatamente** a mesma do Railway, senão as contas de
   e-mail conectadas deixam de funcionar.
+- `FIREBASE_SERVICE_ACCOUNT` (usada por `_api/lib/adminFirebase.ts`) existe na Vercel mas **não**
+  no Railway — o recurso que depende dela já não funciona hoje. Não é regressão da migração;
+  avaliar depois.
+- A Vercel tem variáveis antigas (WhatsApp/Evolution, Meta) que o código não usa mais.
+- A extensão do Chrome (`Extenção GoogleChrome/`) não depende do endereço do sistema.
 
 ## 6. Arquivos prontos (pasta `deploy/`)
 
@@ -240,7 +268,12 @@ Fazer em horário sem uso (noite ou fim de semana). Duração estimada: **~30 mi
 | `env.producao.example` | Modelo do `.env` do servidor |
 | `migrar-banco.sh` | Etapas 3 e 8: Neon → VPS e comparação de contagens tabela por tabela (para se houver diferença) |
 | `backup.sh` | Etapa 4: backup diário validado, 14 dias + cópia externa via rclone |
-| `deploy.sh` | Baixa o código, gera o frontend, sobe os containers e confere `/api/health` |
+| `deploy.sh` | Baixa o código, gera o frontend, agenda o backup, sobe os containers e confere `/api/health` |
+| `testar-restauracao.sh` | Prova que o último backup restaura (banco temporário + contagens) |
+| `reverter-para-neon.sh` | Rollback: devolve os dados do VPS para o Neon, com conferência |
+
+Variáveis exportadas em `Desktop\BACKUP-BANCO-MICHELIN\variaveis\` (Railway, Vercel e valores
+`VITE_*` recuperados do build publicado, pois na Vercel estão como "Sensitive").
 
 Backup de segurança local feito em 30/12/2026: `Desktop\BACKUP-BANCO-MICHELIN\2026-12-30`
 (JSON, 39 tabelas, 5.306 linhas).

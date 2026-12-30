@@ -3,14 +3,18 @@
 name: michelin
 
 services:
+  # FUSO: banco e backend ficam em UTC, igual ao Neon (TimeZone=GMT) e ao Railway.
+  # Colunas são timestamptz com mode 'string' — o texto devolvido inclui o offset da sessão;
+  # mudar o fuso mudaria o formato das datas que o frontend recebe. Não alterar.
   postgres:
     image: postgres:18
     restart: unless-stopped
+    command: ["postgres", "-c", "timezone=UTC", "-c", "log_timezone=UTC"]
     environment:
       POSTGRES_DB: michelin
       POSTGRES_USER: michelin
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
-      TZ: America/Sao_Paulo
+      TZ: UTC
     volumes:
       # PostgreSQL 18: o volume é montado em /var/lib/postgresql (não mais .../data)
       - pgdata:/var/lib/postgresql
@@ -34,7 +38,7 @@ services:
       SERVE_STATIC: "false"
       DATABASE_URL: postgres://michelin:${POSTGRES_PASSWORD}@postgres:5432/michelin
       DB_DRIVER: pg
-      TZ: America/Sao_Paulo
+      TZ: UTC
     depends_on:
       postgres:
         condition: service_healthy

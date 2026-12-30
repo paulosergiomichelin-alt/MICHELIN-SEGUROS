@@ -22,6 +22,11 @@ docker run --rm \
   -v /opt/michelin/app:/app -w /app \
   node:24-alpine sh -c "npm ci --no-audit --no-fund --loglevel=error && npm run build"
 
+echo "▶ Agendamento do backup (03:00 todo dia)"
+chmod +x app/deploy/*.sh
+CRON_LINE='0 3 * * * /opt/michelin/app/deploy/backup.sh >> /opt/michelin/backups/backup.log 2>&1'
+( crontab -l 2>/dev/null | grep -vF 'deploy/backup.sh'; echo "$CRON_LINE" ) | crontab -
+
 echo "▶ Containers"
 cp app/deploy/docker-compose.yml docker-compose.yml
 docker compose up -d --build --remove-orphans

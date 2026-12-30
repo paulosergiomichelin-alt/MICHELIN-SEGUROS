@@ -276,7 +276,13 @@ async function startServer() {
   app.all('/api/email/settings',            requireAuthForEmail, emailSettingsHandler);
   app.all('/api/email/stats',               requireAuthForEmail, emailStatsHandler);
 
-  scheduleEmailSync(5 * 60 * 1000);
+  // DISABLE_EMAIL_SYNC=true: usado no servidor de testes da migração, para que ele não
+  // sincronize nem aplique regras (mover mensagens) nas caixas reais em paralelo à produção.
+  if (process.env.DISABLE_EMAIL_SYNC === 'true') {
+    log.warn('EmailSync automático DESATIVADO (DISABLE_EMAIL_SYNC=true)');
+  } else {
+    scheduleEmailSync(5 * 60 * 1000);
+  }
   log.info('Email Module routes registradas');
 
   // ── Calendar Module routes ───────────────────────────────────────────────────
