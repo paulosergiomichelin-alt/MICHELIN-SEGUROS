@@ -1,0 +1,39 @@
+# Equivalente ao vercel.json: SSL automático, headers de segurança, cache de /assets,
+# proxy de /api e /socket.io para o backend e fallback SPA para index.html.
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		X-XSS-Protection "1; mode=block"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	@backend path /api/* /socket.io*
+	handle @backend {
+		reverse_proxy backend:3000
+	}
+
+	handle {
+		root * /srv/dist
+
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+
+		@notAssets not path /assets/*
+		header @notAssets Cache-Control "no-cache"
+
+		try_files {path} /index.html
+		file_server
+	}
+
+	log {
+		output file /data/access.log {
+			roll_size 20MiB
+			roll_keep 5
+		}
+	}
+}

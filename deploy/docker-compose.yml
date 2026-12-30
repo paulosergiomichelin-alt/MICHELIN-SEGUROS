@@ -1,0 +1,68 @@
+# Produção no VPS Hostinger — fica em /opt/michelin/docker-compose.yml
+# (copiado de app/deploy/ pelo deploy.sh). Variáveis vêm de /opt/michelin/.env
+name: michelin
+
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: michelin
+      POSTGRES_USER: michelin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      TZ: America/Sao_Paulo
+    volumes:
+      # PostgreSQL 18: o volume é montado em /var/lib/postgresql (não mais .../data)
+      - pgdata:/var/lib/postgresql
+    # SEM "ports": o banco nunca fica exposto à internet, só à rede interna do Docker.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U michelin -d michelin"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    shm_size: 256mb
+
+  backend:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      SERVE_STATIC: "false"
+      DATABASE_URL: postgres://michelin:${POSTGRES_PASSWORD}@postgres:5432/michelin
+      DB_DRIVER: pg
+      TZ: America/Sao_Paulo
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?defina DOMAIN no .env}
+    volumes:
+      - ./app/deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./app/dist:/srv/dist:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
