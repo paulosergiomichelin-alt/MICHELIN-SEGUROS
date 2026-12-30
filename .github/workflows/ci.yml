@@ -1,0 +1,25 @@
+name: CI - Lint, tipos e build
+
+on:
+  push:
+    branches: [main, migracao-hostinger]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Lint (informativo)
+        run: npm run lint
+        continue-on-error: true
+      - name: Tipos (informativo)
+        run: npx tsc --noEmit
+        continue-on-error: true
+      - name: Build
+        run: npm run build

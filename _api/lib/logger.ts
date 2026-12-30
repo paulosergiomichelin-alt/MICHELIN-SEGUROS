@@ -4,7 +4,6 @@
  * Dev  → colored text lines:  [ERROR] 2026-06-23T... [ns] msg  key=val
  * Prod → JSON lines:           {"ts":"...","level":"error","ns":"ns","msg":"msg","key":val}
  *
- * Errors are forwarded fire-and-forget to Datadog Logs API when DD_API_KEY is set.
  */
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
@@ -51,30 +50,6 @@ function writeLine(level: LogLevel, ns: string, msg: string, ctx: LogContext): v
   }
 }
 
-// ── Datadog Logs HTTP intake ─────────────────────────────────────────────────
-
-function ddForward(level: LogLevel, ns: string, msg: string, ctx: LogContext): void {
-  const apiKey = process.env.DD_API_KEY;
-  const site   = process.env.DD_SITE ?? 'us5.datadoghq.com';
-  if (!apiKey) return;
-
-  const payload = [{
-    ddsource: 'nodejs',
-    ddtags:   `env:${process.env.NODE_ENV ?? 'development'},service:michelin-crm-api,ns:${ns}`,
-    service:  'michelin-crm-api',
-    level,
-    message:  msg,
-    ...ctx,
-    ts: new Date().toISOString(),
-  }];
-
-  fetch(`https://http-intake.logs.${site}/api/v2/logs`, {
-    method:  'POST',
-    headers: { 'DD-API-KEY': apiKey, 'Content-Type': 'application/json' },
-    body:    JSON.stringify(payload),
-  }).catch(() => {}); // fire-and-forget, never throws
-}
-
 // ── Public API ───────────────────────────────────────────────────────────────
 
 export interface Logger {
@@ -90,7 +65,6 @@ export function createLogger(namespace: string): Logger {
   function log(level: LogLevel, msg: string, ctx: LogContext = {}): void {
     if (LEVEL_RANK[level] < LEVEL_RANK[minLevel()]) return;
     writeLine(level, ns, msg, ctx);
-    if (level === 'error') ddForward(level, ns, msg, ctx);
   }
 
   return {

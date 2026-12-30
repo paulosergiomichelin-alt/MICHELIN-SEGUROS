@@ -17,13 +17,6 @@ import { DataService } from './services/DataService';
 import { templateService } from './services/TemplateService';
 import { SetupWizard } from './domains/onboarding/SetupWizard';
 import { DeviceInfoService } from './services/DeviceInfoService';
-import { initDatadogRUM, setRUMUser, clearRUMUser } from './services/DatadogRUM';
-import { initDatadogLogs, ddLogInfo, ddLogError } from './services/DatadogLogs';
-
-// Initialise Datadog as early as possible (before first render)
-initDatadogRUM();
-initDatadogLogs();
-
 // Prefetch device/IP info once at app start so audit logs always carry it
 DeviceInfoService.getInfo().then(info => DataService.setDeviceInfo(info));
 
@@ -58,14 +51,12 @@ function AppInternal() {
         colno: event.colno,
         error: event.error?.stack
       });
-      ddLogError('GLOBAL_ERROR', event.error, { filename: event.filename, lineno: event.lineno });
     };
 
     const handleRejection = (event: PromiseRejectionEvent) => {
       logger.error('UNHANDLED_REJECTION', event.reason?.message || 'Promise failed', {
         reason: event.reason?.stack || event.reason
       });
-      ddLogError('UNHANDLED_REJECTION', event.reason instanceof Error ? event.reason : new Error(String(event.reason)));
     };
 
     window.addEventListener('error', handleError);
@@ -76,14 +67,10 @@ function AppInternal() {
     };
   }, []);
 
-  // Sync RUM + DataService when profile data changes (name, role, etc.)
+  // Sync DataService when profile data changes (name, role, etc.)
   useEffect(() => {
     if (userProfile) {
       console.log("USER_ROLE_IN_APP", userProfile.role);
-      setRUMUser(userProfile.uid ?? '', userProfile.name ?? '', userProfile.email ?? '');
-      ddLogInfo('USER_AUTHENTICATED', { user_id: userProfile.uid, role: userProfile.role, org: userProfile.organizationId });
-    } else {
-      clearRUMUser();
     }
     DataService.setCurrentUser(userProfile);
   }, [userProfile]);

@@ -34,21 +34,6 @@ app.get('/api/health', async (_req: any, res: any) => {
 
 app.get('/favicon.ico', (_req: any, res: any) => res.status(204).end());
 
-// Datadog LLM proxy
-app.post('/api/datadog/llm-obs', async (req: any, res: any) => {
-  const apiKey = process.env.DD_API_KEY;
-  const site   = process.env.DD_SITE || 'us5.datadoghq.com';
-  if (!apiKey) return res.status(204).end();
-  try {
-    const r = await axios.post(
-      `https://api.${site}/api/intake/llm-observability/v1/api/traces`,
-      req.body,
-      { headers: { 'DD-API-KEY': apiKey, 'Content-Type': 'application/json' }, timeout: 5000 },
-    );
-    res.status(r.status).end();
-  } catch { res.status(204).end(); }
-});
-
 // ── Meta / WhatsApp Cloud API routes ────────────────────────────────────────
 const { handleVerify: metaVerify, handleEvent: metaEvent } = await import('./_api/webhook/whatsapp.js');
 const { default: metaSendHandler }          = await import('./_api/meta/send.js');

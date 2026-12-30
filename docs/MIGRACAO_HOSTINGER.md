@@ -16,9 +16,9 @@
 | Login (Firebase Auth) | Google Firebase | **Continua** (grátis) |
 | Arquivos/documentos (Firebase Storage) | Google Firebase | **Continua** |
 | E-mail do domínio | Outlook / Microsoft | **Continua — não será tocado** |
-| Monitoramento (Datadog) | Datadog | Decidir: desligar ou manter |
+| Monitoramento (Datadog) | Datadog | **Removido do código** (30/12/2026) — cancelar a conta |
 
-Plataformas canceladas ao final: **Vercel, Railway, Neon** (e possivelmente Datadog).
+Plataformas canceladas ao final: **Vercel, Railway, Neon e Datadog**.
 
 ---
 
@@ -221,7 +221,7 @@ Depois: religar o Railway e desfazer o redirecionamento da Vercel.
 | Dia 7 | Se tudo OK: **cancelar Railway** |
 | Dia 14 | Último dump do Neon guardado localmente → **cancelar Neon** |
 | Dia 14 | Vercel: manter só o redirecionamento (plano grátis) ou desligar |
-| Dia 14 | Datadog: cancelar se não for usado |
+| Já | Datadog: código removido; cancelar a conta/assinatura no site do Datadog |
 
 ---
 

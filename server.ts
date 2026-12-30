@@ -102,29 +102,6 @@ async function startServer() {
 
   app.get('/favicon.ico', (req, res) => res.status(204).end());
 
-  // â”€â”€ Datadog LLM Observability proxy â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  app.post('/api/datadog/llm-obs', async (req, res) => {
-    const apiKey = process.env.DD_API_KEY;
-    const site   = process.env.DD_SITE || 'us5.datadoghq.com';
-
-    if (!apiKey) return res.status(204).end();
-
-    try {
-      const response = await axios.post(
-        `https://api.${site}/api/intake/llm-observability/v1/api/traces`,
-        req.body,
-        {
-          headers: { 'DD-API-KEY': apiKey, 'Content-Type': 'application/json' },
-          timeout: 5000,
-        }
-      );
-      res.status(response.status).end();
-    } catch (error: any) {
-      log.warn('DD LLM Obs: falha ao repassar span', { dd_status: error?.response?.status, err_msg: error?.message });
-      res.status(204).end();
-    }
-  });
-
   // ── API genérica de dados (Postgres/Neon) — migração gradual do Firestore ────
   const { dataRouter } = await import('./_api/data/router.js');
   app.use('/api/data', dataRouter);
